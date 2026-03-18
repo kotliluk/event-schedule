@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>KAMIWAZA CUP 2026 - Harmonogram</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: "Segoe UI", Arial, sans-serif;
+        background: #f0f2f5;
+        color: #333;
+      }
+
+      .header {
+        background: linear-gradient(135deg, #1a1a2e, #16213e);
+        color: white;
+        padding: 20px;
+        text-align: center;
+      }
+      .header h1 {
+        font-size: 1.8em;
+        margin-bottom: 4px;
+      }
+      .header p {
+        opacity: 0.8;
+        font-size: 0.95em;
+      }
+
+      .search-panel {
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        background: white;
+        padding: 12px 20px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+      }
+      .search-panel input {
+        flex: 1;
+        min-width: 200px;
+        padding: 10px 14px;
+        border: 2px solid #ddd;
+        border-radius: 8px;
+        font-size: 1em;
+        outline: none;
+        transition: border-color 0.2s;
+      }
+      .search-panel input:focus {
+        border-color: #4a90d9;
+      }
+
+      .suggestions {
+        position: absolute;
+        top: 100%;
+        left: 20px;
+        right: 20px;
+        max-width: 500px;
+        background: white;
+        border: 1px solid #ddd;
+        border-radius: 0 0 8px 8px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        max-height: 300px;
+        overflow-y: auto;
+        display: none;
+        z-index: 200;
+      }
+      .suggestions.visible {
+        display: block;
+      }
+      .suggestion-item {
+        padding: 10px 14px;
+        cursor: pointer;
+        border-bottom: 1px solid #f0f0f0;
+      }
+      .suggestion-item:hover,
+      .suggestion-item.active {
+        background: #e8f0fe;
+      }
+      .suggestion-item:last-child {
+        border-bottom: none;
+      }
+
+      .selected-info {
+        background: #e8f0fe;
+        border: 2px solid #4a90d9;
+        border-radius: 8px;
+        padding: 12px 16px;
+        margin: 12px 20px;
+        display: none;
+      }
+      .selected-info.visible {
+        display: block;
+      }
+      .selected-info h3 {
+        margin-bottom: 6px;
+        color: #1a1a2e;
+      }
+      .selected-info .categories {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 6px;
+      }
+      .selected-info .cat-tag {
+        background: #ffd700;
+        color: #333;
+        padding: 4px 10px;
+        border-radius: 12px;
+        font-size: 0.85em;
+        font-weight: 500;
+      }
+      .clear-btn {
+        background: #e74c3c;
+        color: white;
+        border: none;
+        padding: 6px 14px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 0.9em;
+        margin-left: 8px;
+      }
+      .clear-btn:hover {
+        background: #c0392b;
+      }
+
+      .schedule-wrapper {
+        overflow-x: auto;
+        padding: 16px;
+      }
+
+      table.schedule {
+        border-collapse: collapse;
+        width: 100%;
+        min-width: 900px;
+        font-size: 0.8em;
+        table-layout: fixed;
+      }
+      table.schedule th {
+        background: #1a1a2e;
+        color: white;
+        padding: 8px 6px;
+        text-align: center;
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        font-size: 0.95em;
+      }
+      table.schedule th:first-child {
+        width: 55px;
+      }
+
+      table.schedule td {
+        border: 1px solid #ccc;
+        padding: 4px 6px;
+        vertical-align: top;
+        text-align: center;
+        min-height: 28px;
+        transition: background 0.3s;
+      }
+      table.schedule td.time-cell {
+        font-weight: bold;
+        background: #f8f9fa;
+        text-align: center;
+        white-space: nowrap;
+      }
+      table.schedule td.event-cell {
+        cursor: default;
+        font-size: 0.92em;
+        line-height: 1.3;
+        background: #f0f0f0;
+      }
+      table.schedule td.cat-agility {
+        background: #d4edda;
+      }
+      table.schedule td.cat-kihon {
+        background: #fff3cd;
+      }
+      table.schedule td.cat-balloon {
+        background: #cce5ff;
+      }
+      table.schedule td.cat-chytani {
+        background: #ffd6b3;
+      }
+      table.schedule td.cat-kata-beginner {
+        background: #e8d5f5;
+      }
+      table.schedule td.cat-kata {
+        background: #d0b8e8;
+      }
+      table.schedule td.cat-kumite-beginner {
+        background: #b8d4e8;
+      }
+      table.schedule td.cat-kumite {
+        background: #a3c4e0;
+      }
+      table.schedule td.empty-cell {
+        background: #fafafa;
+      }
+      table.schedule td.ceremony {
+        background: #e8e8e8;
+        font-weight: bold;
+        font-size: 1.1em;
+        text-align: center;
+        color: #555;
+        height: 100px;
+      }
+
+      /* Highlighting */
+      table.schedule td.highlighted {
+        background: #ffd700 !important;
+        font-weight: bold;
+        box-shadow: inset 0 0 0 2px #e6a800;
+        animation: pulse 0.5s ease-in-out;
+      }
+      @keyframes pulse {
+        0% {
+          transform: scale(1);
+        }
+        50% {
+          transform: scale(1.02);
+        }
+        100% {
+          transform: scale(1);
+        }
+      }
+
+      .legend {
+        text-align: center;
+        padding: 8px 8px 16px 8px;
+        color: #888;
+        font-size: 0.85em;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <h1>KAMIWAZA CUP 2026</h1>
+      <p>15.3.2026, Praha - Harmonogram</p>
+    </div>
+
+    <div class="search-panel" id="searchPanel">
+      <input
+        type="text"
+        id="searchInput"
+        placeholder="Zadejte jméno závodníka (min. 3 znaky)..."
+        autocomplete="off"
+      />
+      <div class="suggestions" id="suggestions"></div>
+    </div>
+
+    <div class="selected-info" id="selectedInfo">
+      <h3 id="selectedName"></h3>
+      <div class="categories" id="selectedCategories"></div>
+      <button class="clear-btn" id="clearBtn">Zrušit výběr</button>
+    </div>
+
+    <div class="schedule-wrapper">
+      <table class="schedule" id="scheduleTable">
+        <thead>
+          <tr>
+            <th>Čas</th>
+            <th>TATAMI 1</th>
+            <th>TATAMI 2</th>
+            <th>TATAMI 3</th>
+            <th>TATAMI 4</th>
+            <th>TATAMI 5</th>
+            <th>TATAMI 6</th>
+            <th>TATAMI 7</th>
+          </tr>
+        </thead>
+        <tbody id="scheduleBody"></tbody>
+      </table>
+    </div>
+
+    <div class="legend">
+      Vyberte závodníka pro zvýraznění jeho kategorií v harmonogramu.
+    </div>
+
+    <script src="data.js"></script>
+    <script>
+      (function () {
+        const searchInput = document.getElementById("searchInput");
+        const suggestionsEl = document.getElementById("suggestions");
+        const selectedInfo = document.getElementById("selectedInfo");
+        const selectedName = document.getElementById("selectedName");
+        const selectedCategories =
+          document.getElementById("selectedCategories");
+        const clearBtn = document.getElementById("clearBtn");
+        const scheduleBody = document.getElementById("scheduleBody");
+
+        let selectedCompetitor = null;
+        let activeSuggestion = -1;
+
+        // --- Normalize category text for matching ---
+        function normalize(text) {
+          return text
+            .toLowerCase()
+            .replace(/\s+/g, " ")
+            .replace(/\(\s+/g, "(")
+            .replace(/\s+\)/g, ")")
+            .replace(/\.\s+/g, ".")
+            .replace(/ó/g, "o") // Idó vs Ido
+            .replace(/í/g, "i")
+            .trim();
+        }
+
+        // --- Category color mapping ---
+        function getCategoryClass(cellText) {
+          const t = cellText.toLowerCase();
+          if (t.includes("agility")) return "cat-agility";
+          if (t.includes("kihon")) return "cat-kihon";
+          if (t.includes("balloon")) return "cat-balloon";
+          if (t.includes("chytání pásků") || t.includes("chytani pasku"))
+            return "cat-chytani";
+          if (t.includes("kata") && t.includes("beginner"))
+            return "cat-kata-beginner";
+          if (t.includes("kumite") && t.includes("beginner"))
+            return "cat-kumite-beginner";
+          if (t.includes("kata")) return "cat-kata";
+          if (t.includes("kumite")) return "cat-kumite";
+          return "";
+        }
+
+        // --- Build schedule table ---
+        function buildSchedule() {
+          // Compute rowspans: for each column, merge consecutive null cells into the cell above
+          const rows = SCHEDULE;
+          // Track which cells are "consumed" by a rowspan above
+          const spans = []; // spans[i][j] = rowspan count for cell at row i, col j
+          const skip = []; // skip[i][j] = true if this cell is consumed by a rowspan above
+
+          for (let i = 0; i < rows.length; i++) {
+            spans[i] = [1, 1, 1, 1, 1, 1, 1];
+            skip[i] = [false, false, false, false, false, false, false];
+          }
+
+          const ceremonyStart = rows.findIndex((r) => r.time === "13:30");
+          const ceremonyEnd = rows.findIndex((r) => r.time === "14:20");
+
+          for (let j = 0; j < 7; j++) {
+            let lastEventRow = -1;
+            for (let i = 0; i < rows.length; i++) {
+              // Don't let rowspans cross into or out of the ceremony block
+              if (i === ceremonyStart) {
+                lastEventRow = -1;
+                continue;
+              }
+              if (i > ceremonyStart && i <= ceremonyEnd) continue;
+
+              const cell = rows[i].tatami[j];
+              if (cell !== null && cell !== undefined) {
+                lastEventRow = i;
+              } else if (lastEventRow >= 0) {
+                spans[lastEventRow][j]++;
+                skip[i][j] = true;
+              }
+            }
+          }
+
+          let html = "";
+
+          for (let i = 0; i < rows.length; i++) {
+            const row = rows[i];
+
+            // Ceremony rows
+            if (i === ceremonyStart) {
+              const ceremonySpan = ceremonyEnd - ceremonyStart + 1;
+              html += "<tr>";
+              html += `<td class="time-cell" rowspan="${ceremonySpan}">${row.time}</td>`;
+              html += `<td class="ceremony" colspan="7" rowspan="${ceremonySpan}">SLAVNOSTNÍ NÁSTUP + TOMBOLA</td>`;
+              html += "</tr>";
+              continue;
+            }
+            if (i > ceremonyStart && i <= ceremonyEnd) {
+              html += "<tr></tr>";
+              continue;
+            }
+
+            html += "<tr>";
+            html += `<td class="time-cell">${row.time || ""}</td>`;
+
+            for (let j = 0; j < 7; j++) {
+              if (skip[i][j]) continue;
+
+              const cell = row.tatami[j];
+              const rs = spans[i][j];
+              const rsAttr = rs > 1 ? ` rowspan="${rs}"` : "";
+
+              if (cell) {
+                const catClass = getCategoryClass(cell);
+                html += `<td class="event-cell ${catClass}" data-category="${normalize(cell)}"${rsAttr}>${cell}</td>`;
+              } else {
+                html += `<td class="empty-cell"${rsAttr}></td>`;
+              }
+            }
+            html += "</tr>";
+          }
+
+          scheduleBody.innerHTML = html;
+        }
+
+        // --- Search and suggestions ---
+        const competitorNames = Object.keys(COMPETITORS).sort((a, b) =>
+          a.localeCompare(b, "cs"),
+        );
+
+        function showSuggestions(query) {
+          if (query.length < 3) {
+            suggestionsEl.classList.remove("visible");
+            return;
+          }
+
+          const q = query.toLowerCase();
+          const matches = competitorNames
+            .filter((name) => name.toLowerCase().includes(q))
+            .slice(0, 20);
+
+          if (matches.length === 0) {
+            suggestionsEl.innerHTML =
+              '<div class="suggestion-item" style="color:#999">Žádný závodník nenalezen</div>';
+            suggestionsEl.classList.add("visible");
+            return;
+          }
+
+          suggestionsEl.innerHTML = matches
+            .map(
+              (name, idx) =>
+                `<div class="suggestion-item" data-name="${name}" data-idx="${idx}">${name}</div>`,
+            )
+            .join("");
+          suggestionsEl.classList.add("visible");
+          activeSuggestion = -1;
+        }
+
+        // --- Find schedule info for a category using precomputed CATEGORY_INFO ---
+        function findCategoryScheduleInfo(normalizedCat) {
+          if (CATEGORY_INFO[normalizedCat]) return CATEGORY_INFO[normalizedCat];
+          // Fallback: fuzzy match
+          for (const [key, val] of Object.entries(CATEGORY_INFO)) {
+            if (key.includes(normalizedCat) || normalizedCat.includes(key))
+              return val;
+          }
+          return null;
+        }
+
+        function selectCompetitor(name) {
+          selectedCompetitor = name;
+          searchInput.value = name;
+          suggestionsEl.classList.remove("visible");
+
+          // Show info
+          selectedName.textContent = name;
+          const cats = COMPETITORS[name] || [];
+
+          // Enrich categories with time and tatami, then sort by timeMin
+          const enriched = cats.map((c) => {
+            const info = findCategoryScheduleInfo(normalize(c));
+            return {
+              label: c,
+              time: info ? info.time : null,
+              timeMin: info ? info.timeMin : Infinity,
+              tatami: info ? info.tatami : null,
+            };
+          });
+          enriched.sort((a, b) => a.timeMin - b.timeMin);
+
+          selectedCategories.innerHTML = enriched
+            .map((e) => {
+              const detail = e.time ? ` - Tatami ${e.tatami} - ${e.time}` : "";
+              return `<span class="cat-tag">${e.label}${detail}</span>`;
+            })
+            .join("");
+          selectedInfo.classList.add("visible");
+
+          // Highlight in schedule
+          highlightCategories(cats);
+        }
+
+        function highlightCategories(categories) {
+          // Clear previous highlights
+          document
+            .querySelectorAll(".highlighted")
+            .forEach((el) => el.classList.remove("highlighted"));
+
+          if (!categories || categories.length === 0) return;
+
+          const normalizedCats = categories.map(normalize);
+          const eventCells = document.querySelectorAll(".event-cell");
+
+          eventCells.forEach((cell) => {
+            const cellCat = cell.getAttribute("data-category");
+            if (
+              normalizedCats.some(
+                (nc) =>
+                  cellCat === nc ||
+                  cellCat.includes(nc) ||
+                  nc.includes(cellCat),
+              )
+            ) {
+              cell.classList.add("highlighted");
+            }
+          });
+
+          // Scroll to first highlighted cell
+          const first = document.querySelector(".highlighted");
+          if (first) {
+            first.scrollIntoView({ behavior: "smooth", block: "center" });
+          }
+        }
+
+        function clearSelection() {
+          selectedCompetitor = null;
+          searchInput.value = "";
+          selectedInfo.classList.remove("visible");
+          document
+            .querySelectorAll(".highlighted")
+            .forEach((el) => el.classList.remove("highlighted"));
+          searchInput.focus();
+        }
+
+        // --- Event listeners ---
+        searchInput.addEventListener("input", () => {
+          showSuggestions(searchInput.value.trim());
+        });
+
+        searchInput.addEventListener("keydown", (e) => {
+          const items = suggestionsEl.querySelectorAll(
+            ".suggestion-item[data-name]",
+          );
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            activeSuggestion = Math.min(activeSuggestion + 1, items.length - 1);
+            items.forEach((el, i) =>
+              el.classList.toggle("active", i === activeSuggestion),
+            );
+            if (items[activeSuggestion])
+              items[activeSuggestion].scrollIntoView({ block: "nearest" });
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            activeSuggestion = Math.max(activeSuggestion - 1, 0);
+            items.forEach((el, i) =>
+              el.classList.toggle("active", i === activeSuggestion),
+            );
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            if (activeSuggestion >= 0 && items[activeSuggestion]) {
+              selectCompetitor(items[activeSuggestion].dataset.name);
+            } else if (items.length === 1) {
+              selectCompetitor(items[0].dataset.name);
+            }
+          } else if (e.key === "Escape") {
+            suggestionsEl.classList.remove("visible");
+          }
+        });
+
+        suggestionsEl.addEventListener("click", (e) => {
+          const item = e.target.closest(".suggestion-item[data-name]");
+          if (item) selectCompetitor(item.dataset.name);
+        });
+
+        clearBtn.addEventListener("click", clearSelection);
+
+        // Close suggestions on outside click
+        document.addEventListener("click", (e) => {
+          if (!e.target.closest("#searchPanel")) {
+            suggestionsEl.classList.remove("visible");
+          }
+        });
+
+        // --- Init ---
+        buildSchedule();
+      })();
+    </script>
+  </body>
+</html>
